@@ -1,0 +1,43 @@
+---
+- name: Backup Cisco Switch Configurations
+  hosts: cisco_devices
+  gather_facts: no
+  
+  tasks:
+    - name: Create backup directory
+      local_action:
+        module: file
+        path: "./backups/{{ inventory_hostname }}"
+        state: directory
+        mode: '0755'
+    
+    - name: Backup running-config
+      cisco.ios.ios_config:
+        backup: yes
+        backup_options:
+          filename: "running_{{ ansible_date_time.date }}.cfg"
+          dir_path: "./backups/{{ inventory_hostname }}"
+    
+    - name: Get device information
+      cisco.ios.ios_command:
+        commands:
+          - show version | include uptime
+          - show version | include Processor
+          - show version | include System image
+      register: version_info
+    
+    - name: Save device info
+      local_action:
+        module: copy
+        content: |
+          Device: {{ inventory_hostname }}
+          IP: {{ ansible_host }}
+          Uptime: {{ version_info.stdout[0] }}
+          CPU: {{ version_info.stdout[1] }}
+          IOS: {{ version_info.stdout[2] }}
+          Backup Time: {{ ansible_date_time.time }}
+        dest: "./backups/{{ inventory_hostname }}/info.txt"
+    
+    - name: Show backup status
+      debug:
+        msg: "Backup completed for {{ inventory_hostname }}"

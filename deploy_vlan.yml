@@ -1,0 +1,33 @@
+---
+- name: Deploy VLAN Configuration
+  hosts: switches
+  gather_facts: no
+  vars:
+    new_vlan_id: 100
+    new_vlan_name: "VOICE"
+  
+  tasks:
+    - name: Check if VLAN exists
+      cisco.ios.ios_command:
+        commands:
+          - show vlan id {{ new_vlan_id }}
+      register: vlan_check
+      ignore_errors: yes
+    
+    - name: Create VLAN if not exists
+      cisco.ios.ios_config:
+        lines:
+          - vlan {{ new_vlan_id }}
+          - name {{ new_vlan_name }}
+      when: "'not found' in vlan_check.stdout[0]"
+    
+    - name: Verify VLAN creation
+      cisco.ios.ios_command:
+        commands:
+          - show vlan brief | include {{ new_vlan_id }}
+      register: vlan_result
+    
+    - name: Show result
+      debug:
+        msg: "VLAN {{ new_vlan_id }} ({{ new_vlan_name }}) created successfully!"
+      when: vlan_result.stdout[0] != ""

@@ -1,0 +1,37 @@
+---
+- name: Health Check for Cisco Devices
+  hosts: cisco_devices
+  gather_facts: no
+  
+  tasks:
+    - name: Check uptime
+      cisco.ios.ios_command:
+        commands:
+          - show version | include uptime
+      register: uptime
+    
+    - name: Check interface status
+      cisco.ios.ios_command:
+        commands:
+          - show ip interface brief
+      register: interfaces
+    
+    - name: Check CDP neighbors
+      cisco.ios.ios_command:
+        commands:
+          - show cdp neighbors
+      register: cdp
+    
+    - name: Generate health report
+      local_action:
+        module: template
+        src: health_report.j2
+        dest: "./reports/health_{{ inventory_hostname }}.txt"
+    
+    - name: Display summary
+      debug:
+        msg: |
+          Device: {{ inventory_hostname }}
+          Uptime: {{ uptime.stdout[0] }}
+          Interfaces: {{ interfaces.stdout_lines[0] | length }} found
+          CDP Neighbors: {{ cdp.stdout[0].count('\\n') - 3 }}

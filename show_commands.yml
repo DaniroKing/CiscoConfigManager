@@ -1,0 +1,27 @@
+---
+- name: Collect Show Commands Output
+  hosts: cisco_devices
+  gather_facts: no
+  
+  tasks:
+    - name: Run common show commands
+      cisco.ios.ios_command:
+        commands:
+          - show running-config | section interface
+          - show ip route
+          - show vlan brief
+          - show cdp neighbors detail
+          - show version
+      register: show_outputs
+    
+    - name: Save outputs to files
+      local_action:
+        module: copy
+        content: "=== {{ item.0 }} ===\n{{ item.1 }}\n"
+        dest: "./reports/{{ inventory_hostname }}_{{ item.0 | replace(' ', '_') }}.txt"
+      loop:
+        - ["interfaces", "{{ show_outputs.stdout[0] }}"]
+        - ["routing", "{{ show_outputs.stdout[1] }}"]
+        - ["vlans", "{{ show_outputs.stdout[2] }}"]
+        - ["cdp", "{{ show_outputs.stdout[3] }}"]
+        - ["version", "{{ show_outputs.stdout[4] }}"]
